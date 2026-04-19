@@ -1,0 +1,681 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Star Collector - Pixel Edition</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=DotGothic16&display=swap" rel="stylesheet">
+    <style>
+        body {
+            margin: 0;
+            overflow: hidden;
+            background-color: #1a1a2e;
+            font-family: 'DotGothic16', sans-serif;
+            touch-action: manipulation;
+        }
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100vh;
+        }
+        #ui-layer {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            color: white;
+            pointer-events: none;
+            user-select: none;
+            z-index: 10;
+            display: none;
+        }
+        .overlay-screen {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.9);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            color: white;
+            z-index: 100;
+        }
+        .pixel-box {
+            background: #000;
+            padding: 2rem;
+            border: 4px solid #fff;
+            box-shadow: 8px 8px 0px #444;
+            max-width: 600px;
+            width: 90%;
+            text-align: center;
+            position: relative;
+        }
+        .pixel-box::before {
+            content: '';
+            position: absolute;
+            top: -8px; left: -8px; right: -8px; bottom: -8px;
+            border: 2px solid #fff;
+            pointer-events: none;
+        }
+
+        .rank-display {
+            font-size: 6rem;
+            font-weight: 900;
+            margin: 0.5rem 0;
+            line-height: 1;
+        }
+
+        .pixel-btn {
+            background: #f1c40f;
+            color: #000;
+            padding: 10px 30px;
+            border: 4px solid #000;
+            box-shadow: 4px 4px 0px #b8960c;
+            cursor: pointer;
+            font-weight: bold;
+            font-size: 1.2rem;
+            margin-top: 10px;
+            transition: transform 0.1s;
+            display: inline-block;
+            width: 80%;
+        }
+        .pixel-btn:active {
+            transform: translate(2px, 2px);
+            box-shadow: 2px 2px 0px #b8960c;
+        }
+        .btn-secondary {
+            background: #95a5a6;
+            box-shadow: 4px 4px 0px #7f8c8d;
+        }
+        .btn-secondary:active {
+            box-shadow: 2px 2px 0px #7f8c8d;
+        }
+
+        .grid-info {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 15px;
+            text-align: left;
+            margin: 20px 0;
+        }
+        .info-card {
+            border: 2px solid #555;
+            padding: 10px;
+            background: #111;
+            font-size: 0.85rem;
+        }
+        #invincible-timer {
+            position: absolute;
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: #f1c40f;
+            color: black;
+            padding: 10px 20px;
+            border: 3px solid #000;
+            font-weight: bold;
+            display: none;
+            z-index: 20;
+            min-width: 200px;
+            text-align: center;
+        }
+        #invincible-timer.warning {
+            background: #ff4444;
+            animation: fast-blink 0.2s infinite;
+        }
+        #controller-status {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            padding: 8px 12px;
+            font-size: 0.8rem;
+            z-index: 30;
+            border: 2px solid #444;
+            background: #000;
+            color: #ff4444;
+        }
+        #controller-status.connected {
+            color: #44ff44;
+            border-color: #00ff00;
+        }
+        .mission-text {
+            border-left: 6px solid #f1c40f;
+            padding-left: 1rem;
+            text-align: left;
+            margin: 1.5rem 0;
+            background: #222;
+            padding-top: 0.5rem;
+            padding-bottom: 0.5rem;
+        }
+        .blink {
+            animation: blink 0.8s infinite;
+        }
+        @keyframes blink {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0; }
+        }
+        @keyframes fast-blink {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.7; }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- スタート画面 -->
+    <div id="start-screen" class="overlay-screen">
+        <div class="pixel-box">
+            <h1 class="text-4xl md:text-5xl font-black mb-1 text-yellow-400 tracking-tighter">STAR COLLECTOR</h1>
+            <p class="text-blue-400 text-xs tracking-widest mb-4">-- SURVEY MISSION: EARTH --</p>
+            
+            <div class="mission-text">
+                <p class="text-yellow-200 font-bold text-lg mb-1">【指令】地球の食べ物を調査せよ！</p>
+                <p class="text-gray-300 text-[10px] md:text-xs leading-relaxed">
+                    未知ノエネルギー反応ヲ確認。パトカーノ追跡ヲ振リ切リ、<br>
+                    地上ニ散ラバル「地球食」ヲ回収・分析セヨ。
+                </p>
+            </div>
+
+            <div class="grid-info">
+                <div class="info-card">
+                    <p class="text-blue-300 border-b border-gray-700 mb-2 pb-1">操作方法</p>
+                    <ul class="text-[10px] space-y-1">
+                        <li>[Space] : ジャンプ</li>
+                        <li>[Tap] : ジャンプ</li>
+                        <li>[Pad A] : ジャンプ</li>
+                    </ul>
+                </div>
+                <div class="info-card">
+                    <p class="text-green-300 border-b border-gray-700 mb-2 pb-1">回収対象</p>
+                    <ul class="text-[10px] space-y-1">
+                        <li>おにぎり: 1pts</li>
+                        <li>メロンソーダ: 15pts</li>
+                        <li>ラーメン: <span class="text-yellow-400">20pts+無敵</span></li>
+                    </ul>
+                </div>
+            </div>
+
+            <div class="pixel-btn blink" id="start-btn" style="width: auto;">調査ヲ開始スル</div>
+            <p class="text-[9px] text-red-500 mt-4">※パトカー接触＝即ミッション失敗</p>
+        </div>
+    </div>
+
+    <!-- UIレイヤー -->
+    <div id="ui-layer">
+        <div class="flex flex-col gap-1">
+            <div class="text-3xl font-bold tracking-tighter">SCORE: <span id="score">0</span></div>
+            <div class="text-xl font-bold">RANK: <span id="current-rank" style="color: #aaaaaa">D</span></div>
+        </div>
+    </div>
+
+    <div id="controller-status">GAMEPAD OFF</div>
+    <div id="invincible-timer">!! 無敵モード中 !!</div>
+
+    <!-- ゲームオーバー画面 -->
+    <div id="game-over" class="overlay-screen" style="display: none;">
+        <div class="pixel-box">
+            <h2 class="text-2xl font-bold text-red-500">MISSION FAILED</h2>
+            <div class="text-xs text-gray-400 mt-2">今回の調査ランク</div>
+            <div id="rank-text" class="rank-display">D</div>
+            <p class="text-xl mb-2">SCORE: <span id="final-score">0</span></p>
+            <p id="rank-message" class="text-gray-300 mb-6 px-4 text-xs leading-5"></p>
+            
+            <div class="flex flex-col items-center gap-2">
+                <div class="pixel-btn" id="restart-btn">再調査ニ向カウ</div>
+                <div class="pixel-btn btn-secondary" id="title-btn">スタート画面に戻る</div>
+            </div>
+        </div>
+    </div>
+
+    <canvas id="gameCanvas"></canvas>
+
+    <script>
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        const scoreElement = document.getElementById('score');
+        const currentRankElement = document.getElementById('current-rank');
+        const finalScoreElement = document.getElementById('final-score');
+        const startScreen = document.getElementById('start-screen');
+        const gameOverScreen = document.getElementById('game-over');
+        const uiLayer = document.getElementById('ui-layer');
+        const rankText = document.getElementById('rank-text');
+        const rankMessage = document.getElementById('rank-message');
+        const startBtn = document.getElementById('start-btn');
+        const restartBtn = document.getElementById('restart-btn');
+        const titleBtn = document.getElementById('title-btn');
+        const invincibleUI = document.getElementById('invincible-timer');
+        const controllerStatus = document.getElementById('controller-status');
+
+        const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        
+        function playSound(type) {
+            if (audioCtx.state === 'suspended') audioCtx.resume();
+            const oscillator = audioCtx.createOscillator();
+            const gainNode = audioCtx.createGain();
+            oscillator.connect(gainNode);
+            gainNode.connect(audioCtx.destination);
+            const now = audioCtx.currentTime;
+            
+            if (type === 'item') {
+                oscillator.type = 'square';
+                oscillator.frequency.setValueAtTime(880, now);
+                oscillator.frequency.exponentialRampToValueAtTime(1320, now + 0.1);
+                gainNode.gain.setValueAtTime(0.1, now);
+                gainNode.gain.exponentialRampToValueAtTime(0.01, now + 0.1);
+                oscillator.start(); oscillator.stop(now + 0.1);
+            } else if (type === 'rare') {
+                oscillator.type = 'triangle';
+                oscillator.frequency.setValueAtTime(1000, now);
+                oscillator.frequency.exponentialRampToValueAtTime(2000, now + 0.2);
+                gainNode.gain.setValueAtTime(0.15, now);
+                gainNode.gain.exponentialRampToValueAtTime(0.01, now + 0.2);
+                oscillator.start(); oscillator.stop(now + 0.2);
+            } else if (type === 'powerup') {
+                oscillator.type = 'sawtooth';
+                oscillator.frequency.setValueAtTime(440, now);
+                oscillator.frequency.exponentialRampToValueAtTime(1760, now + 0.4);
+                gainNode.gain.setValueAtTime(0.2, now);
+                gainNode.gain.exponentialRampToValueAtTime(0.01, now + 0.4);
+                oscillator.start(); oscillator.stop(now + 0.4);
+            } else if (type === 'hit') {
+                oscillator.type = 'square';
+                oscillator.frequency.setValueAtTime(100, now);
+                oscillator.frequency.exponentialRampToValueAtTime(10, now + 0.2);
+                gainNode.gain.setValueAtTime(0.2, now);
+                gainNode.gain.exponentialRampToValueAtTime(0.01, now + 0.2);
+                oscillator.start(); oscillator.stop(now + 0.2);
+            }
+        }
+
+        const RANKS = [
+            { threshold: 10000, label: 'SSS', color: '#ff00ff', msg: '【銀河系最強】全人類の食文化を完全に掌握。あなたはもはや神に近い存在です。' },
+            { threshold: 5000,  label: 'SS',  color: '#ff4d00', msg: '【伝説の調査官】地球の全メニューを読破。本星から表彰状が届いています。' },
+            { threshold: 2000,  label: 'S',   color: '#ffcc00', msg: '【超一流】圧巻の回避と回収。完璧なデータサンプルです！' },
+            { threshold: 1000,  label: 'A',   color: '#00ffcc', msg: '【一流】素晴らしい成果。エリートの仲間入りです。' },
+            { threshold: 500,   label: 'B',   color: '#00ccff', msg: '【中堅】安定した調査能力です。更なる高みを目指せ！' },
+            { threshold: 200,   label: 'C',   color: '#ffffff', msg: '【新人】まだまだ調査の余地があります。修行を続けましょう。' },
+            { threshold: 0,     label: 'D',   color: '#aaaaaa', msg: '【訓練生】基本データすら不足しています。出直してください！' }
+        ];
+
+        let animationId;
+        let score = 0;
+        let gameActive = false;
+        let frameCount = 0;
+        let bgScroll = 0;
+
+        const bgm = new Audio();
+        bgm.loop = true;
+        function convertToRawUrl(url) {
+            if (url && url.includes("github.com") && url.includes("/blob/")) {
+                return url.replace("github.com", "raw.githubusercontent.com").replace("/blob/", "/");
+            }
+            return url;
+        }
+        bgm.src = convertToRawUrl("https://github.com/hb26a096-cpu/test-/blob/main/maou_game_boss03.mp3");
+
+        const assets = {
+            player: { img: new Image(), loaded: false, url: "https://github.com/hb26a096-cpu/test-/blob/main/25374635.png" },
+            background: { img: new Image(), loaded: false, url: "https://github.com/hb26a096-cpu/test-/blob/main/22327688.jpg" },
+            meat: { img: new Image(), loaded: false, url: "https://github.com/hb26a096-cpu/test-/blob/main/honetsukiniku_02.png" },
+            omelet: { img: new Image(), loaded: false, url: "https://github.com/hb26a096-cpu/test-/blob/main/omuretsu_ketchup_01.png" },
+            hamburg: { img: new Image(), loaded: false, url: "https://github.com/hb26a096-cpu/test-/blob/main/hamburg_demiglacesauce.png" },
+            ramen: { img: new Image(), loaded: false, url: "https://github.com/hb26a096-cpu/test-/blob/main/cupmen_ramen_shoyu_02_open.png" }
+        };
+
+        Object.keys(assets).forEach(key => {
+            const asset = assets[key];
+            asset.img.crossOrigin = "anonymous";
+            asset.img.src = convertToRawUrl(asset.url);
+            asset.img.onload = () => { asset.loaded = true; };
+        });
+
+        const gravity = 0.55;
+        const jumpStrength = -13;
+        const groundHeight = 80;
+
+        const player = {
+            x: 100, y: 0, width: 60, height: 60, vy: 0,
+            jumpCount: 0, maxJumps: 2, isFlipped: true,
+            isOnPlatform: false, invincibleTime: 0 
+        };
+
+        let obstacles = [];
+        let items = [];
+        let platforms = [];
+        let particles = [];
+        let gamepadIndex = null;
+        let lastJumpButtonState = false;
+
+        window.addEventListener("gamepadconnected", (e) => {
+            gamepadIndex = e.gamepad.index;
+            controllerStatus.innerText = "GAMEPAD ON";
+            controllerStatus.classList.add('connected');
+        });
+
+        window.addEventListener("gamepaddisconnected", () => {
+            gamepadIndex = null;
+            controllerStatus.innerText = "GAMEPAD OFF";
+            controllerStatus.classList.remove('connected');
+        });
+
+        function updateGamepad() {
+            if (gamepadIndex === null) return;
+            const gp = navigator.getGamepads()[gamepadIndex];
+            if (!gp) return;
+            const jumpPressed = gp.buttons[0].pressed || gp.buttons[12].pressed;
+            if (jumpPressed && !lastJumpButtonState) {
+                if (!gameActive) {
+                    if (startScreen.style.display !== 'none') startGame();
+                    else if (gameOverScreen.style.display !== 'none') resetGame();
+                } else {
+                    jump();
+                }
+            }
+            lastJumpButtonState = jumpPressed;
+        }
+
+        function resize() {
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+            if (!gameActive) player.y = canvas.height - groundHeight - player.height;
+        }
+        window.addEventListener('resize', resize);
+        resize();
+
+        function jump() {
+            if (!gameActive) return;
+            if (player.jumpCount < player.maxJumps) {
+                player.vy = jumpStrength;
+                player.jumpCount++;
+                player.isOnPlatform = false;
+                for(let i=0; i<5; i++) createParticle(player.x + player.width/2, player.y + player.height, '#ffffff');
+            }
+        }
+
+        window.addEventListener('keydown', (e) => { 
+            if (e.code === 'Space' || e.code === 'ArrowUp') { 
+                e.preventDefault(); 
+                if (gameActive) jump(); 
+                else if (startScreen.style.display !== 'none') startGame();
+            } 
+        });
+        canvas.addEventListener('mousedown', () => { if (gameActive) jump(); });
+        canvas.addEventListener('touchstart', (e) => { e.preventDefault(); if (gameActive) jump(); }, { passive: false });
+        
+        startBtn.addEventListener('click', startGame);
+        restartBtn.addEventListener('click', resetGame);
+        titleBtn.addEventListener('click', goToTitle);
+
+        function startGame() {
+            startScreen.style.display = 'none';
+            uiLayer.style.display = 'block';
+            gameActive = true;
+            bgm.play().catch(() => {});
+            if (audioCtx.state === 'suspended') audioCtx.resume();
+        }
+
+        function goToTitle() {
+            gameOverScreen.style.display = 'none';
+            uiLayer.style.display = 'none';
+            startScreen.style.display = 'flex';
+            gameActive = false;
+            bgm.pause();
+            bgm.currentTime = 0;
+            // 状態のリセット
+            score = 0;
+            updateScore(0);
+            obstacles = [];
+            items = [];
+            particles = [];
+            platforms = [];
+            player.vy = 0;
+            player.jumpCount = 0;
+            player.invincibleTime = 0;
+            player.y = canvas.height - groundHeight - player.height;
+        }
+
+        function createParticle(x, y, color) {
+            particles.push({
+                x, y,
+                vx: (Math.random() - 0.5) * 8, vy: (Math.random() - 0.5) * 8,
+                size: Math.random() * 4 + 2, life: 1.0, color
+            });
+        }
+
+        function spawnPlatform() {
+            const width = 150 + Math.random() * 200;
+            const yPos = 200 + Math.random() * (canvas.height - groundHeight - 300);
+            platforms.push({ x: canvas.width, y: yPos, width, height: 20 });
+            if (Math.random() > 0.3) spawnItemOnLocation(canvas.width + width/2, yPos - 50);
+        }
+
+        function spawnObstacle() {
+            const isFlying = Math.random() > 0.4;
+            const size = 55;
+            let yPos = isFlying ? Math.random() * (canvas.height - groundHeight - 150) : canvas.height - groundHeight - size;
+            obstacles.push({
+                x: canvas.width, y: yPos, width: size, height: size,
+                isFlying, oscillation: Math.random() * Math.PI,
+                speedMod: 0.9 + Math.random() * 0.4, isBlown: false 
+            });
+        }
+
+        function getItemConfig() {
+            const rand = Math.random();
+            if (rand < 0.30) return { type: 'riceball', value: 1, size: 40, color: '#ffffff', imgKey: null };
+            if (rand < 0.45) return { type: 'meat', value: 3, size: 45, color: '#e67e22', imgKey: 'meat' };
+            if (rand < 0.60) return { type: 'pizza', value: 5, size: 50, color: '#f1c40f', imgKey: null };
+            if (rand < 0.75) return { type: 'omelet', value: 7, size: 55, color: '#ffcc00', imgKey: 'omelet' }; 
+            if (rand < 0.85) return { type: 'hamburg', value: 10, size: 55, color: '#8e44ad', imgKey: 'hamburg' };
+            if (rand < 0.95) return { type: 'soda', value: 15, size: 40, color: '#2ecc71', imgKey: null };
+            return { type: 'ramen', value: 20, size: 65, color: '#00d2ff', imgKey: 'ramen', isInvincItem: true };
+        }
+
+        function spawnItem() {
+            const config = getItemConfig();
+            const yPos = 100 + Math.random() * (canvas.height - groundHeight - 200);
+            items.push({ x: canvas.width, y: yPos, width: config.size, height: config.size, ...config });
+        }
+
+        function spawnItemOnLocation(x, y) {
+            const config = getItemConfig();
+            items.push({ x, y, width: config.size, height: config.size, ...config });
+        }
+
+        function updateScore(points) {
+            score += points;
+            scoreElement.innerText = score;
+            const rank = RANKS.find(r => score >= r.threshold) || RANKS[RANKS.length - 1];
+            currentRankElement.innerText = rank.label;
+            currentRankElement.style.color = rank.color;
+        }
+
+        function update() {
+            updateGamepad();
+            if (!gameActive) return;
+            frameCount++;
+            const baseSpeed = (7 + (score / 200));
+            bgScroll -= baseSpeed * 0.5;
+
+            if (player.invincibleTime > 0) {
+                player.invincibleTime--;
+                invincibleUI.style.display = 'block';
+                if (player.invincibleTime < 300) {
+                    invincibleUI.innerText = "!! 調査終了間近 !!";
+                    invincibleUI.classList.add('warning');
+                } else {
+                    invincibleUI.innerText = "!! 無敵モード中 !!";
+                    invincibleUI.classList.remove('warning');
+                }
+                if (frameCount % 5 === 0) createParticle(player.x + player.width/2, player.y + player.height/2, '#ffd700');
+            } else {
+                invincibleUI.style.display = 'none';
+                invincibleUI.classList.remove('warning');
+            }
+
+            player.vy += gravity;
+            player.y += player.vy;
+            const groundY = canvas.height - groundHeight - player.height;
+            if (player.y > groundY) { player.y = groundY; player.vy = 0; player.jumpCount = 0; player.isOnPlatform = false; }
+
+            if (Math.random() < 0.015) spawnPlatform();
+            if (Math.random() < 0.03) spawnObstacle();
+            if (Math.random() < 0.06) spawnItem();
+
+            platforms.forEach((plat, i) => {
+                plat.x -= baseSpeed;
+                if (player.vy >= 0 && player.x + 10 < plat.x + plat.width && player.x + player.width - 10 > plat.x &&
+                    player.y + player.height >= plat.y && player.y + player.height <= plat.y + 20 + player.vy) {
+                    player.y = plat.y - player.height; player.vy = 0; player.jumpCount = 0; player.isOnPlatform = true;
+                }
+                if (plat.x + plat.width < -100) platforms.splice(i, 1);
+            });
+
+            obstacles.forEach((obs, i) => {
+                if (!obs.isBlown) {
+                    obs.x -= baseSpeed * obs.speedMod;
+                    if (obs.isFlying) obs.y += Math.sin(frameCount * 0.08 + obs.oscillation) * 3;
+                    if (player.x + 15 < obs.x + obs.width - 15 && player.x + player.width - 15 > obs.x + 15 &&
+                        player.y + 15 < obs.y + obs.height - 15 && player.y + player.height - 15 > obs.y + 15) {
+                        if (player.invincibleTime > 0) {
+                            obs.isBlown = true; obs.vy = -12; obs.vx = 12;
+                            updateScore(10);
+                            playSound('hit'); 
+                            for(let j=0; j<15; j++) createParticle(obs.x + obs.width/2, obs.y + obs.height/2, '#ff0000');
+                        } else {
+                            gameOver();
+                        }
+                    }
+                } else {
+                    obs.x += obs.vx; obs.y += obs.vy; obs.vy += gravity;
+                }
+                if (obs.x + obs.width < -200 || obs.y > canvas.height + 100) obstacles.splice(i, 1);
+            });
+
+            items.forEach((item, i) => {
+                item.x -= baseSpeed;
+                if (player.x < item.x + item.width && player.x + player.width > item.x && player.y < item.y + item.height && player.y + player.height > item.y) {
+                    updateScore(item.value);
+                    if (item.isInvincItem) { player.invincibleTime = 600; playSound('powerup'); }
+                    else if (item.value >= 7) { playSound('rare'); } 
+                    else { playSound('item'); }
+                    for(let j=0; j<10; j++) createParticle(item.x + item.width/2, item.y + item.height/2, item.color);
+                    items.splice(i, 1);
+                }
+                if (item.x + item.width < -100) items.splice(i, 1);
+            });
+            particles.forEach((p, i) => { p.x += p.vx; p.y += p.vy; p.life -= 0.025; if (p.life <= 0) particles.splice(i, 1); });
+        }
+
+        function drawOnigiriDot(x, y, size) {
+            const p = size / 8; ctx.fillStyle = "#ffffff";
+            [[3,0,2,1], [2,1,4,1], [1,2,6,1], [0,3,8,5]].forEach(r => ctx.fillRect(x + r[0]*p, y + r[1]*p, r[2]*p, r[3]*p));
+            ctx.fillStyle = "#000000"; ctx.fillRect(x + 3*p, y + 5*p, 2*p, 3*p);
+        }
+
+        function drawPizzaDot(x, y, size) {
+            const p = size / 8; ctx.fillStyle = "#e67e22"; 
+            [[0,0,8,1], [0,1,1,6], [0,7,8,1]].forEach(r => ctx.fillRect(x+r[0]*p, y+r[1]*p, r[2]*p, r[3]*p));
+            ctx.fillStyle = "#f1c40f"; ctx.fillRect(x + 1*p, y + 1*p, 6*p, 6*p);
+            ctx.fillStyle = "#c0392b"; [[2,2,1,1], [5,3,1,1], [3,5,1,1]].forEach(r => ctx.fillRect(x+r[0]*p, y+r[1]*p, r[2]*p, r[3]*p));
+        }
+
+        function drawSodaDot(x, y, size) {
+            const p = size / 8;
+            ctx.fillStyle = "rgba(255, 255, 255, 0.5)";
+            ctx.fillRect(x + 1*p, y + 1*p, 6*p, 7*p);
+            ctx.fillStyle = "#2ecc71";
+            ctx.fillRect(x + 2*p, y + 2*p, 4*p, 5*p);
+            ctx.fillStyle = "#ffffff";
+            ctx.fillRect(x + 2*p, y + 0.5*p, 4*p, 1.5*p);
+            ctx.fillStyle = "#e74c3c";
+            ctx.fillRect(x + 5*p, y + 1*p, 1*p, 1*p);
+        }
+
+        function draw() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            if (assets.background.loaded) {
+                const scale = canvas.height / assets.background.img.height;
+                const imgWidth = assets.background.img.width * scale;
+                const x = bgScroll % imgWidth;
+                ctx.drawImage(assets.background.img, x, 0, imgWidth, canvas.height);
+                ctx.drawImage(assets.background.img, x + imgWidth, 0, imgWidth, canvas.height);
+            }
+            ctx.fillStyle = 'rgba(20, 20, 40, 0.6)'; ctx.fillRect(0, canvas.height - groundHeight, canvas.width, groundHeight);
+            platforms.forEach(p => { 
+                ctx.fillStyle = '#4b6584'; ctx.fillRect(p.x, p.y, p.width, p.height);
+                ctx.fillStyle = '#2d3e50'; ctx.fillRect(p.x, p.y + p.height - 4, p.width, 4);
+            });
+            
+            ctx.save();
+            let isDrawing = true;
+            if (player.invincibleTime > 0) {
+                ctx.shadowBlur = 20; ctx.shadowColor = "#ffd700";
+                if (player.invincibleTime < 300) {
+                    if (Math.floor(frameCount / 4) % 2 === 0) isDrawing = false;
+                    ctx.shadowColor = "#ff0000";
+                } else if (Math.floor(frameCount / 10) % 2 === 0) {
+                    ctx.globalAlpha = 0.7;
+                }
+            }
+            if (isDrawing) {
+                if (player.isFlipped) { ctx.translate(player.x + player.width/2, 0); ctx.scale(-1, 1); ctx.translate(-(player.x + player.width/2), 0); }
+                if (assets.player.loaded) ctx.drawImage(assets.player.img, player.x, player.y, player.width, player.height);
+            }
+            ctx.restore();
+
+            obstacles.forEach(obs => {
+                ctx.save(); ctx.translate(obs.x, obs.y);
+                const color = Math.floor(Date.now() / 150) % 2 === 0 ? '#ff0000' : '#0000ff';
+                ctx.fillStyle = color; ctx.fillRect(obs.width * 0.3, -8, obs.width * 0.4, 8);
+                ctx.fillStyle = obs.isFlying ? '#2c3e50' : '#000'; 
+                ctx.fillRect(0, 0, obs.width, obs.height);
+                ctx.fillStyle = '#ffccaa'; ctx.fillRect(obs.width * 0.2, 8, obs.width * 0.6, 12);
+                ctx.restore();
+            });
+
+            items.forEach(item => {
+                if (item.imgKey && assets[item.imgKey].loaded) {
+                    ctx.drawImage(assets[item.imgKey].img, item.x, item.y, item.width, item.height);
+                } else if (item.type === 'riceball') {
+                    drawOnigiriDot(item.x, item.y, item.width);
+                } else if (item.type === 'pizza') {
+                    drawPizzaDot(item.x, item.y, item.width);
+                } else if (item.type === 'soda') {
+                    drawSodaDot(item.x, item.y, item.width);
+                } else {
+                    ctx.fillStyle = item.color;
+                    ctx.beginPath();
+                    ctx.arc(item.x + item.width/2, item.y + item.height/2, item.width/2.5, 0, Math.PI*2);
+                    ctx.fill();
+                }
+            });
+            particles.forEach(p => { ctx.globalAlpha = p.life; ctx.fillStyle = p.color; ctx.beginPath(); ctx.arc(p.x, p.y, p.size, 0, Math.PI*2); ctx.fill(); });
+            
+            ctx.globalAlpha = 1.0;
+            animationId = requestAnimationFrame(() => { update(); draw(); });
+        }
+
+        function gameOver() { 
+            gameActive = false; bgm.pause(); 
+            finalScoreElement.innerText = score;
+            const rank = RANKS.find(r => score >= r.threshold) || RANKS[RANKS.length - 1];
+            rankText.innerText = rank.label; rankText.style.color = rank.color; rankMessage.innerText = rank.msg;
+            gameOverScreen.style.display = 'flex'; 
+        }
+
+        function resetGame() {
+            score = 0; updateScore(0);
+            gameActive = true; frameCount = 0; bgScroll = 0;
+            obstacles = []; items = []; particles = []; platforms = [];
+            player.vy = 0; player.jumpCount = 0; player.invincibleTime = 0;
+            player.y = canvas.height - groundHeight - player.height;
+            gameOverScreen.style.display = 'none'; bgm.currentTime = 0; bgm.play();
+        }
+        draw();
+    </script>
+</body>
+</html>
